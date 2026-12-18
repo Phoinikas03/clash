@@ -1,0 +1,9 @@
+# HuggingFace / Xet / LFS / Mirror big-file data domains -> DIRECT
+# Keep huggingface.co on proxy (tiny auth/metadata traffic; works for both public and gated repos)
+# while routing 99%+ binary download traffic directly over domestic bandwidth.
+DOMAIN-SUFFIX,cdn.hf.co,DIRECT
+DOMAIN-SUFFIX,xethub.hf.co,DIRECT
+DOMAIN-SUFFIX,cdn-lfs.hf.co,DIRECT
+DOMAIN-SUFFIX,cdn-lfs-us-1.hf.co,DIRECT
+DOMAIN-SUFFIX,cdn-lfs-eu-1.hf.co,DIRECT
+DOMAIN-SUFFIX,hf-mirror.com,DIRECT

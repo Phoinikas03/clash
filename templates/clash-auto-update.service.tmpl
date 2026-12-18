@@ -1,0 +1,8 @@
+[Unit]
+Description=clash-kit scheduled update/check ({{ACTION}})
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={{CLASHCTL_BIN}} --profile {{PROFILE_PATH}} {{ACTION}}
+SyslogIdentifier=clash-kit-update

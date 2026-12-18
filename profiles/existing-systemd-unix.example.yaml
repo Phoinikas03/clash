@@ -1,0 +1,35 @@
+# Example profile for integrating with an externally managed systemd unit using Unix socket controller
+# (e.g. mixed_port 7897, -ext-ctl-unix /run/user/<uid>/my-proxy/mihomo.sock).
+# clash-kit will NEVER overwrite the systemd unit — it only validates and hot-reloads via Unix socket.
+
+name: existing-systemd-unix-host
+mihomo_bin: ~/tools/bin/mihomo
+workdir: ~/.local/share/my-proxy
+source_config: ~/.config/my-proxy/subscription.source.yaml
+output_config: ~/.config/my-proxy/proxy.secret.yaml
+
+runtime:
+  mode: external
+
+network:
+  mixed_port: 7897
+  bind_address: 127.0.0.1
+  allow_lan: false
+  ipv6: false
+
+controller:
+  mode: unix
+  unix_socket: /run/user/1000/my-proxy/mihomo.sock
+  disable_tcp_when_unix: true
+
+health_check:
+  url: http://www.gstatic.com/generate_204
+  interval: 300
+  timeout: 5000
+  lazy: true
+
+rules:
+  presets:
+    - hf-direct
+    - cn-mirrors-direct
+  extra: []

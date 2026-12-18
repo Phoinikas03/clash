@@ -1,0 +1,10 @@
+# Common domestic academic / package mirrors -> DIRECT
+DOMAIN-SUFFIX,tuna.tsinghua.edu.cn,DIRECT
+DOMAIN-SUFFIX,mirrors.nju.edu.cn,DIRECT
+DOMAIN-SUFFIX,mirrors.ustc.edu.cn,DIRECT
+DOMAIN-SUFFIX,mirror.sjtu.edu.cn,DIRECT
+DOMAIN-SUFFIX,mirrors.aliyun.com,DIRECT
+DOMAIN-SUFFIX,mirrors.cloud.tencent.com,DIRECT
+DOMAIN-SUFFIX,mirrors.bfsu.edu.cn,DIRECT
+DOMAIN-SUFFIX,registry.npmmirror.com,DIRECT
+DOMAIN-SUFFIX,modelscope.cn,DIRECT

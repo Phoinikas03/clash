@@ -1,0 +1,15 @@
+# Optional AI service routing rules.
+# Target placeholder {AI_GROUP} is resolved by compiler.py to the active AI select/fallback group.
+DOMAIN-SUFFIX,anthropic.com,{AI_GROUP}
+DOMAIN-SUFFIX,claude.ai,{AI_GROUP}
+DOMAIN-SUFFIX,claude.com,{AI_GROUP}
+DOMAIN-SUFFIX,openai.com,{AI_GROUP}
+DOMAIN-SUFFIX,chatgpt.com,{AI_GROUP}
+DOMAIN-SUFFIX,oaistatic.com,{AI_GROUP}
+DOMAIN-SUFFIX,oaiusercontent.com,{AI_GROUP}
+DOMAIN-SUFFIX,generativelanguage.googleapis.com,{AI_GROUP}
+DOMAIN-SUFFIX,ai.google.dev,{AI_GROUP}
+DOMAIN-SUFFIX,gemini.google.com,{AI_GROUP}
+DOMAIN-SUFFIX,perplexity.ai,{AI_GROUP}
+DOMAIN-SUFFIX,cursor.sh,{AI_GROUP}
+DOMAIN-SUFFIX,cursor.com,{AI_GROUP}

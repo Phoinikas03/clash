@@ -1,0 +1,24 @@
+# Local profiles, secrets, subscriptions, runtime state, and binaries
+*.secret.yaml
+*.secret
+profile.yaml
+local.yaml
+subscription*
+controller-secret
+*.bak-*
+*.new
+*.tmp
+cache.db
+Country.mmdb
+geoip.dat
+geosite.dat
+logs/
+state/
+bin/mihomo
+bin/mihomo-*
+mihomo*
+clash
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

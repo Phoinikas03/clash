@@ -1,0 +1,16 @@
+[Unit]
+Description=clash-kit managed mihomo proxy ({{PROFILE_NAME}} on 127.0.0.1:{{MIXED_PORT}})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+UMask=0077
+ExecStartPre={{MIHOMO_BIN}} -t -d {{WORKDIR}} -f {{OUTPUT_CONFIG}}
+ExecStart={{MIHOMO_BIN}} -d {{WORKDIR}} -f {{OUTPUT_CONFIG}}{{EXTRA_ARGS}}
+Restart=always
+RestartSec=5
+SyslogIdentifier=clash-proxy
+
+[Install]
+WantedBy=default.target

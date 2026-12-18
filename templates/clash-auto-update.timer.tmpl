@@ -1,0 +1,10 @@
+[Unit]
+Description=clash-kit periodic subscription/core update timer
+
+[Timer]
+OnCalendar={{ON_CALENDAR}}
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

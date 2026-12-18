@@ -1,0 +1,76 @@
+# Example local profile for a fresh Linux/macOS machine.
+# Copy to ~/.config/clash-kit/profile.yaml (chmod 600). Never commit secrets to git.
+
+name: my-machine
+mihomo_bin: ~/.local/bin/mihomo
+workdir: ~/.local/share/clash-kit
+source_config: ~/.config/clash-kit/subscription.source.yaml
+output_config: ~/.config/clash-kit/config.yaml
+
+subscription:
+  # Put your provider subscription URL (one line) in this 0600 file:
+  url_file: ~/.config/clash-kit/subscription.url.secret
+  user_agent: clash.meta/v1.19.35
+  use_proxy_for_fetch: false
+  min_proxies: 3
+
+runtime:
+  mode: systemd-user  # auto | systemd-user | tmux | external
+  systemd_unit: clash-proxy.service
+
+network:
+  mixed_port: 7890
+  bind_address: 127.0.0.1
+  allow_lan: false
+  ipv6: false
+  tun_enable: false
+  store_selected: true
+  mode: rule
+
+controller:
+  mode: tcp  # tcp | unix | both | none
+  listen: 127.0.0.1:9097
+  secret_file: ~/.config/clash-kit/controller-secret
+
+health_check:
+  url: http://www.gstatic.com/generate_204
+  interval: 300
+  timeout: 5000
+  lazy: true
+
+failover:
+  enabled: true
+  min_nodes: 2
+  main:
+    enabled: true
+    # "auto" inspects MATCH,<group> from ANY airport subscription automatically
+    select_group: auto
+    fallback_group: 主出口-故障转移
+    priority_patterns:
+      - "日本|JP|Japan"
+      - "新加坡|狮城|SG|Singapore"
+      - "韩国|KR|Korea"
+      - "台湾|TW|Taiwan"
+      - "美国|US|United States"
+      - "香港|HK|Hong Kong"
+    deprioritize_patterns:
+      - "(?i)hy2|hysteria"
+  ai:
+    enabled: true
+    # "auto" inspects OpenAI/Anthropic rules from ANY airport subscription automatically
+    select_group: auto
+    fallback_group: AI出口-故障转移
+    create_select_if_missing: true
+    create_select_name: AI-Select
+    inject_ai_rules_if_missing: true
+    exclude_patterns:
+      - "香港|HK|Hong Kong|澳门|MO|Macau|中国|CN|China|俄罗斯|RU|Russia"
+
+rules:
+  # Built-in presets from rules/*.list (prepended above upstream rules)
+  presets:
+    - hf-direct
+    - cn-mirrors-direct
+  # Optional local rule files and inline rules (never committed to git)
+  files: []
+  extra: []

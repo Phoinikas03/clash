@@ -1,0 +1,52 @@
+# Example profile for taking over an existing tmux + TCP controller setup with ZERO downtime.
+# Preserves existing mixed_port, controller port/secret, traffic logger, and optional multi-port listeners.
+
+name: existing-tmux-host
+mihomo_bin: ~/clash/mihomo
+workdir: ~/clash
+source_config: ~/clash/subscription.source.yaml
+output_config: ~/clash/config.yaml
+
+runtime:
+  mode: tmux
+  tmux_session: clash
+
+network:
+  mixed_port: 7890
+  bind_address: 127.0.0.1
+  allow_lan: false
+  ipv6: false
+
+controller:
+  mode: tcp
+  listen: 127.0.0.1:9097
+  secret_file: ~/clash/controller-secret
+
+health_check:
+  url: http://www.gstatic.com/generate_204
+  interval: 300
+  timeout: 5000
+  lazy: true
+
+# Optional custom fallback/select groups & extra local ports (all provider-agnostic)
+extra_groups:
+  # - name: custom-failover
+  #   type: fallback
+  #   url: https://example.com/health
+  #   expected_status: "200"
+  #   interval: 300
+  #   lazy: true
+  #   priority_patterns: ["韩国|KR", "新加坡|SG", "日本|JP"]
+  []
+
+extra_listeners:
+  # - name: worker-7892
+  #   port: 7892
+  #   proxy: custom-select
+  []
+
+rules:
+  presets:
+    - hf-direct
+    - cn-mirrors-direct
+  extra: []
