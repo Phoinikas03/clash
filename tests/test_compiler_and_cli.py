@@ -236,6 +236,20 @@ class UnixControllerTests(unittest.TestCase):
                 self.send_response(204)
                 self.end_headers()
 
+            def do_PUT(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode())
+                if "path" in body:
+                    self.send_response(400)
+                    self.end_headers()
+                    self.wfile.write(b'{"message":"path outside home dir"}')
+                elif "payload" in body:
+                    self.send_response(204)
+                    self.end_headers()
+                else:
+                    self.send_response(400)
+                    self.end_headers()
+
             def log_message(self, fmt, *args):
                 return
 
@@ -244,6 +258,9 @@ class UnixControllerTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             sock_path = os.path.join(td, "mihomo.sock")
+            cfg_path = os.path.join(td, "outside.yaml")
+            with open(cfg_path, "w", encoding="utf-8") as f:
+                f.write("mixed-port: 7897\n")
             srv = _UnixServer(sock_path, _Handler)
             t = threading.Thread(target=srv.serve_forever, daemon=True)
             t.start()
@@ -252,6 +269,8 @@ class UnixControllerTests(unittest.TestCase):
                 self.assertTrue(ctl.is_alive())
                 self.assertEqual(ctl.version()["version"], "v1.19.35")
                 self.assertTrue(ctl.unpin_fallback("主出口-故障转移"))
+                # Should transparently fall back from 'path' (400) to 'payload' (204)
+                ctl.reload_config(cfg_path, force=True)
             finally:
                 srv.shutdown()
                 srv.server_close()

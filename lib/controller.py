@@ -110,11 +110,21 @@ class MihomoController:
 
     def reload_config(self, config_path: str, force: bool = True) -> None:
         qs = "?force=true" if force else ""
+        abs_path = os.path.abspath(config_path)
         status, raw = self.request(
             "PUT",
             f"/configs{qs}",
-            body={"path": os.path.abspath(config_path)},
+            body={"path": abs_path},
         )
+        if status == 400 and os.path.exists(abs_path):
+            # mihomo rejects 'path' outside its '-d' home directory; fall back to inline payload
+            with open(abs_path, "r", encoding="utf-8") as f:
+                payload_text = f.read()
+            status, raw = self.request(
+                "PUT",
+                f"/configs{qs}",
+                body={"payload": payload_text},
+            )
         if status >= 400:
             text = raw.decode("utf-8", errors="replace")[:300]
             raise ControllerError(f"Reload failed (HTTP {status}): {text}")

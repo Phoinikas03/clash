@@ -157,7 +157,7 @@ def default_profile() -> Dict[str, Any]:
             "enabled": True,
             "min_nodes": 1,
             "info_node_exclude_patterns": [
-                r"剩余|到期|流量|官网|重置|套餐|过期|通知|公告|客服|群组|频道|续费|地址|域名|订阅",
+                r"剩余|到期|流量|官网|重置|套餐|过期|通知|公告|客服|群组|频道|续费|地址|域名|订阅|请关闭|覆写|教程",
                 r"(?i)\b(expire|traffic|remain|reset|website|renew|notice|support)\b",
             ],
             "main": {
