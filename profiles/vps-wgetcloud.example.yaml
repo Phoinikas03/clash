@@ -1,0 +1,64 @@
+# Example local profile for self-hosted VPS node(s) using the WgetCloud strategy template.
+# Copy to ~/.config/clash-kit/profile.yaml (chmod 600). Never commit secrets or VPS IPs to git.
+#
+# Workflow whenever you buy or replace a VPS:
+#   1. Deploy on the new VPS (or run ./vps/install-vps.sh directly on the VPS):
+#        clashctl vps deploy --host <VPS_IP> --ssh-port 22 --name US-VPS
+#   2. Render combined WgetCloud-strategy Clash YAML from one or more VPS nodes.json files:
+#        clashctl vps render --nodes ~/.config/clash-kit/vps \
+#          --template wgetcloud --out ~/.config/clash-kit/vps.source.yaml
+#   3. Compile & hot-reload with clash-kit (adds fallback failover + HF/CN-mirror direct rules):
+#        clashctl apply
+
+name: vps-client
+mihomo_bin: ~/.local/bin/mihomo
+workdir: ~/.local/share/clash-kit
+source_config: ~/.config/clash-kit/vps.source.yaml
+output_config: ~/.config/clash-kit/config.yaml
+
+runtime:
+  mode: auto  # auto | systemd-user | tmux | external
+
+network:
+  mixed_port: 7890
+  bind_address: 127.0.0.1
+  allow_lan: false
+  ipv6: false
+  tun_enable: false
+  store_selected: true
+  mode: rule
+
+controller:
+  mode: tcp
+  listen: 127.0.0.1:9097
+  secret_file: ~/.config/clash-kit/controller-secret
+
+health_check:
+  url: http://www.gstatic.com/generate_204
+  interval: 300
+  timeout: 5000
+  lazy: true
+
+failover:
+  enabled: true
+  min_nodes: 1
+  main:
+    enabled: true
+    # Automatically unwraps WgetCloud's MATCH -> 🐟 漏网之鱼 -> 🚀 节点选择
+    select_group: auto
+    fallback_group: 主出口-故障转移
+    priority_patterns:
+      - "VLESS-REALITY"
+      - "SS"
+      - "Hysteria2"
+    deprioritize_patterns:
+      - "(?i)hy2|hysteria"
+  ai:
+    enabled: false
+
+rules:
+  presets:
+    - hf-direct
+    - cn-mirrors-direct
+  files: []
+  extra: []

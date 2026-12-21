@@ -11,13 +11,16 @@ import sys
 from typing import Any, Dict, List, Optional
 
 from . import __version__
-from .common import (REPO_ROOT, ensure_dir, expand_path, load_profile,
-                     load_yaml)
+from .common import (REPO_ROOT, atomic_write_text, atomic_write_yaml,
+                     ensure_dir, expand_path, load_profile, load_yaml)
 from .controller import ControllerError, MihomoController
 from .updater import (UpdateError, apply_config, check_updates,
                       ensure_country_mmdb, fetch_subscription,
                       get_local_mihomo_version, run_smoke_test,
                       upgrade_mihomo_core)
+from .vps import (VpsError, build_shadowrocket_links,
+                  build_shadowrocket_subscription, deploy_vps_via_ssh,
+                  load_vps_nodes, render_clash_yaml)
 
 
 def _cmd_status(profile: Dict[str, Any], args: argparse.Namespace) -> int:
@@ -272,6 +275,82 @@ def _cmd_timer(profile: Dict[str, Any], enable: bool, on_calendar: str) -> int:
     return 0
 
 
+def _cmd_vps(profile: Dict[str, Any], args: argparse.Namespace) -> int:
+    if args.vps_cmd == "render":
+        servers = load_vps_nodes(args.nodes)
+        cfg, meta = render_clash_yaml(
+            servers,
+            template=args.template,
+            profile=profile,
+            compile_with_profile=args.compile,
+            mixed_port=args.mixed_port,
+            allow_lan=True if args.allow_lan else None,
+        )
+        if args.out == "-":
+            import yaml
+
+            sys.stdout.write(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False))
+            return 0
+        out_path = expand_path(args.out) or args.out
+        atomic_write_yaml(out_path, cfg, mode=0o600)
+        print(
+            f"Rendered Clash YAML -> {out_path} (0600) "
+            f"(servers={meta['servers_count']}, proxies={meta['proxies_count']}, "
+            f"main={meta['main_select']}, rules={meta['rules_count']}, compiled={meta['compiled']})"
+        )
+        return 0
+
+    if args.vps_cmd == "links":
+        servers = load_vps_nodes(args.nodes)
+        if args.format == "base64":
+            content = build_shadowrocket_subscription(servers) + "\n"
+        elif args.format == "uri":
+            links = build_shadowrocket_links(servers)
+            content = "\n".join(u for _, u in links) + "\n"
+        else:
+            links = build_shadowrocket_links(servers)
+            content = "\n".join(f"# {n}\n{u}" for n, u in links) + "\n"
+        if args.out:
+            out_path = expand_path(args.out) or args.out
+            atomic_write_text(out_path, content, mode=0o600)
+            print(f"Wrote Shadowrocket links -> {out_path} (0600)")
+        else:
+            sys.stdout.write(content)
+        return 0
+
+    if args.vps_cmd == "deploy":
+        res = deploy_vps_via_ssh(
+            host=args.host,
+            ssh_port=args.ssh_port,
+            user=args.user,
+            name=args.name,
+            public_host=args.public_host,
+            vless_port=args.vless_port,
+            hy2_port=args.hy2_port,
+            ss_port=args.ss_port,
+            ss_method=args.ss_method,
+            sni=args.sni,
+            hy2_sni=args.hy2_sni,
+            service_name=args.service_name,
+            disable_vless=args.disable_vless,
+            disable_hy2=args.disable_hy2,
+            disable_ss=args.disable_ss,
+            rotate_secrets=args.rotate_secrets,
+            sing_box_bin=args.sing_box_bin,
+            ssh_identity=args.identity,
+            out_dir=args.out_dir,
+        )
+        print(res["install_log"].rstrip())
+        print("\nLocal 0600 artifacts saved:")
+        print(f"  nodes.json            : {res['nodes_path']}")
+        print(f"  Shadowrocket URIs     : {res['links_path']}")
+        print(f"  Shadowrocket Base64   : {res['sub_path']}")
+        print(f"  Clash WgetCloud YAML  : {res['clash_path']}")
+        return 0
+
+    raise VpsError(f"Unknown vps subcommand: {args.vps_cmd}")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="clashctl",
@@ -317,6 +396,43 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_et.add_argument("--on-calendar", default="daily", help="systemd OnCalendar expression (default: daily)")
     sub.add_parser("disable-timer", help="Disable systemd --user auto-check/update timer")
 
+    p_vps = sub.add_parser("vps", help="Deploy self-hosted VPS nodes & render WgetCloud Clash YAML / Shadowrocket links")
+    vps_sub = p_vps.add_subparsers(dest="vps_cmd", required=True)
+
+    p_vr = vps_sub.add_parser("render", help="Render Clash/mihomo YAML from one or more VPS nodes.json files")
+    p_vr.add_argument("--nodes", nargs="+", required=True, help="VPS nodes.json file(s) or directory")
+    p_vr.add_argument("--template", default="wgetcloud", help="Strategy template ('wgetcloud' or YAML path)")
+    p_vr.add_argument("-o", "--out", default="-", help="Output YAML path (0600) or '-' for stdout")
+    p_vr.add_argument("--mixed-port", type=int, help="Override mixed-port in rendered YAML")
+    p_vr.add_argument("--allow-lan", action="store_true", help="Set allow-lan: true in rendered YAML")
+    p_vr.add_argument("--compile", action="store_true", help="Also run clash-kit compiler (failover + local rules)")
+
+    p_vl = vps_sub.add_parser("links", help="Export Shadowrocket share URIs or Base64 subscription")
+    p_vl.add_argument("--nodes", nargs="+", required=True, help="VPS nodes.json file(s) or directory")
+    p_vl.add_argument("--format", choices=["text", "uri", "base64"], default="text")
+    p_vl.add_argument("-o", "--out", help="Write links to 0600 file instead of stdout")
+
+    p_vd = vps_sub.add_parser("deploy", help="Deploy sing-box multi-protocol server onto any Linux VPS via SSH")
+    p_vd.add_argument("--host", required=True, help="VPS SSH host/IP")
+    p_vd.add_argument("--ssh-port", type=int, default=22, help="SSH port (default: 22)")
+    p_vd.add_argument("--user", default="root", help="SSH user (default: root)")
+    p_vd.add_argument("--name", default="VPS", help="Node display prefix, e.g. US-VPS")
+    p_vd.add_argument("--public-host", help="Public IP/domain for client configs (default: same as --host)")
+    p_vd.add_argument("--vless-port", type=int, default=443)
+    p_vd.add_argument("--hy2-port", type=int, default=443)
+    p_vd.add_argument("--ss-port", type=int, default=24443)
+    p_vd.add_argument("--ss-method", default="2022-blake3-aes-128-gcm")
+    p_vd.add_argument("--sni", default="www.apple.com", help="REALITY camouflage SNI")
+    p_vd.add_argument("--hy2-sni", default="bing.com", help="Hysteria2 self-signed cert SNI")
+    p_vd.add_argument("--service-name", default="clash-kit-vps")
+    p_vd.add_argument("--sing-box-bin", help="Reuse an existing sing-box binary path on the VPS")
+    p_vd.add_argument("--disable-vless", action="store_true")
+    p_vd.add_argument("--disable-hy2", action="store_true")
+    p_vd.add_argument("--disable-ss", action="store_true")
+    p_vd.add_argument("--rotate-secrets", action="store_true")
+    p_vd.add_argument("-i", "--identity", help="SSH private key file")
+    p_vd.add_argument("--out-dir", default="~/.config/clash-kit/vps", help="Local dir to store 0600 client artifacts")
+
     args = parser.parse_args(argv)
     profile = load_profile(args.profile)
 
@@ -345,7 +461,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _cmd_timer(profile, enable=True, on_calendar=args.on_calendar)
         if args.cmd == "disable-timer":
             return _cmd_timer(profile, enable=False, on_calendar="daily")
-    except (UpdateError, ControllerError, ValueError, OSError) as exc:
+        if args.cmd == "vps":
+            return _cmd_vps(profile, args)
+    except (UpdateError, ControllerError, VpsError, ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0

@@ -5,6 +5,15 @@ profile.yaml
 local.yaml
 subscription*
 controller-secret
+*.nodes.json
+nodes.json
+*.shadowrocket.txt
+*.shadowrocket.b64
+shadowrocket-*
+*.clash-wgetcloud.yaml
+clash-wgetcloud*.yaml
+*.pem
+*.key
 *.bak-*
 *.new
 *.tmp

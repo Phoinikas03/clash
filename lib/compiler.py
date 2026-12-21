@@ -56,18 +56,39 @@ def _detect_main_select(
     groups: List[Dict[str, Any]], rules: List[str]
 ) -> Optional[str]:
     select_names = [g["name"] for g in groups if g.get("type") == "select"]
-    select_set = set(select_names)
+    select_by_name = {g["name"]: g for g in groups if g.get("type") == "select"}
+    group_names = {g["name"] for g in groups if "name" in g}
+
+    def _unwrap(target: str) -> str:
+        visited: Set[str] = set()
+        curr = target
+        while curr in select_by_name and curr not in visited:
+            visited.add(curr)
+            members = [str(m) for m in (select_by_name[curr].get("proxies") or [])]
+            has_leaf_node = any(
+                m not in group_names and m not in BUILTIN_TARGETS for m in members
+            )
+            if has_leaf_node:
+                return curr
+            nested = next(
+                (m for m in members if m in select_by_name and m not in visited), None
+            )
+            if not nested:
+                return curr
+            curr = nested
+        return curr
+
     for raw in reversed(rules):
         parts = [p.strip() for p in str(raw).split(",")]
         if len(parts) >= 2 and parts[0].upper() == "MATCH":
             target = parts[1]
-            if target in select_set:
-                return target
+            if target in select_by_name:
+                return _unwrap(target)
     for name in select_names:
         low = name.lower()
         if not any(k in low for k in ("chatgpt", "openai", "claude", "ai", "reject", "ad")):
-            return name
-    return select_names[0] if select_names else None
+            return _unwrap(name)
+    return _unwrap(select_names[0]) if select_names else None
 
 
 def _detect_ai_select(

@@ -27,6 +27,13 @@
    - `update-sub`：使用 mihomo UA 拉取订阅 → 编译规则与故障转移 → `mihomo -t` 校验 → 原子备份与替换 → 热重载 → 连通性探活 → **任一步失败自动回滚备份**。
    - `check-update` / `upgrade-core` / `upgrade-self`：检查并升级 `mihomo` 内核、`Country.mmdb` 与 `clash-kit` 仓库自身。
    - `enable-timer`：一键开启 `systemd --user` 定时自动更新/检查任务。
+5. **自建 VPS 多协议一键部署与 WgetCloud 策略模板 (`vps/install-vps.sh` + `clashctl vps`)**
+   - **完全解耦具体服务器**：仓库中不写死任何 VPS IP、端口、密码或密钥；日后更换或新增任意 Linux VPS（`amd64`/`arm64`），一条命令即可重新部署并生成配置。
+   - **Shadowrocket + Clash/mihomo 全兼容多协议栈**：基于官方 `SagerNet/sing-box` + 加固 `systemd` 单元（`DynamicUser=yes`、`LoadCredential`、BBR、自动校验）一键同时开启：
+     - **VLESS + XTLS-Vision + REALITY**（默认 TCP `443`，免域名、免证书维护，主力抗封锁）
+     - **Hysteria2**（默认 UDP `443`，QUIC 高速低丢包，自动生成自签证书）
+     - **Shadowsocks-2022**（默认 `2022-blake3-aes-128-gcm` TCP+UDP `24443`，通用后备）
+   - **内置脱敏 WgetCloud 代理策略模板 (`templates/wgetcloud-strategy.yaml`)**：保留 `🚀 节点选择` / `🎯 全球直连` / `🐟 漏网之鱼` 与完整分流规则及 DNS 配置，自动注入一台或多台自建 VPS 节点，并可无缝衔接 `clashctl apply` 自动加上故障转移与 HF/国内镜像直连。
 
 ---
 
@@ -78,6 +85,53 @@ cd ~/.clash-kit
 
 更多配置示例见 [`profiles/`](profiles/)。
 
+### 3. 自建 VPS 部署（支持 Shadowrocket + WgetCloud 策略 Clash YAML）
+
+#### 方式 A：在本地通过 SSH 一键部署任意新 VPS（推荐）
+
+```bash
+# SSH 密钥登录（如使用密码登录，先设置临时环境变量 CLASH_KIT_SSH_PASS，切勿入仓）
+clashctl vps deploy \
+  --host <VPS_IP> \
+  --ssh-port 22 \
+  --user root \
+  --name US-VPS \
+  --vless-port 443 \
+  --hy2-port 443 \
+  --ss-port 24443 \
+  --sni www.apple.com \
+  --out-dir ~/.config/clash-kit/vps
+```
+
+部署完成后会在本地 `~/.config/clash-kit/vps/`（`0600` 权限，已加入 `.gitignore`）自动保存：
+- `US-VPS.nodes.json`：服务器节点描述文件（不含服务端私钥）
+- `US-VPS.shadowrocket.txt` / `US-VPS.shadowrocket.b64`：小火箭（Shadowrocket）导入链接与 Base64 批量订阅
+- `US-VPS.clash-wgetcloud.yaml`：套用 WgetCloud 代理策略模板渲染好的 Clash/mihomo 配置
+
+#### 方式 B：直接在任意新 VPS 上运行
+
+```bash
+git clone https://github.com/Phoinikas03/clash.git /tmp/clash-kit
+sudo /tmp/clash-kit/vps/install-vps.sh --name US-VPS --vless-port 443 --hy2-port 443 --ss-port 24443
+# 产物位于 /etc/clash-kit-vps/client/（0600 权限）
+```
+
+#### 更换或新增多台 VPS 时复用模板
+
+```bash
+# 将本地目录中所有 VPS 的 *.nodes.json 合并渲染进 WgetCloud 策略 YAML
+clashctl vps render \
+  --nodes ~/.config/clash-kit/vps \
+  --template wgetcloud \
+  --out ~/.config/clash-kit/vps.source.yaml
+
+# 导出所有 VPS 的 Shadowrocket 链接（支持 --format text | uri | base64）
+clashctl vps links --nodes ~/.config/clash-kit/vps --format text
+
+# 如本机也运行 clash-kit，可直接编译故障转移并热重载
+clashctl apply --source ~/.config/clash-kit/vps.source.yaml
+```
+
 ---
 
 ## 常用命令 (`clashctl`)
@@ -125,16 +179,19 @@ clashctl disable-timer
 
 ```text
 ├── install.sh           # 一键部署 / 无感接管脚本
-├── bin/clashctl         # 统一命令行入口
+├── vps/
+│   └── install-vps.sh   # 通用 Linux VPS 多协议（VLESS-REALITY/Hysteria2/SS-2022）一键安装脚本
+├── bin/clashctl         # 统一命令行入口（含 clashctl vps deploy/render/links）
 ├── lib/
 │   ├── common.py        # 配置合并、0600 原子写、备份轮转
 │   ├── compiler.py      # 机场无关的配置编译器（组识别/节点排序/规则合并/多监听）
 │   ├── controller.py    # mihomo 控制口客户端（原生支持 TCP 与 Unix Socket）
 │   ├── updater.py       # 订阅拉取、内核升级、探活与自动回滚
+│   ├── vps.py           # VPS 节点渲染（WgetCloud 模板）、Shadowrocket URI 与远程部署
 │   └── cli.py           # clashctl 命令实现
 ├── rules/               # 模块化内置规则集（HF 直连、国内镜像、可选 AI 规则）
-├── profiles/            # 本地配置模板（零私密信息）
-├── templates/           # systemd --user 服务与定时器模板
+├── profiles/            # 本地配置模板（零私密信息，含 vps-wgetcloud.example.yaml）
+├── templates/           # systemd 模板与脱敏 WgetCloud 代理策略模板（wgetcloud-strategy.yaml）
 ├── shell/proxy-env.sh   # proxy_on / proxy_off / proxy_status 辅助脚本
 └── tests/               # 单元测试
 ```
